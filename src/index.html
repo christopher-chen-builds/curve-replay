@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-{{SCRIPT_HASH}}'; style-src 'sha256-{{STYLE_HASH}}'; img-src data:; base-uri 'none'; form-action 'none'; connect-src 'none'">
+<meta name="description" content="Compare two ways the U.S. Treasury yield curve steepened, then replay daily observations from 2023 through 2025.">
+<meta name="author" content="Christopher Chen">
+<title>Curve Replay · U.S. Treasury yields</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect fill='%23153638' width='32' height='32' rx='6'/%3E%3Cpath d='M4 9Q17 24 28 6M4 15Q17 30 28 12M4 21Q17 36 28 18' stroke='%23fff' fill='none' stroke-width='2'/%3E%3C/svg%3E">
+<style>{{STYLE}}</style>
+</head>
+<body>
+<svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<symbol id="arrow" viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"/></symbol>
+<symbol id="again" viewBox="0 0 24 24"><path d="M4 4v6h6M4 10a8.5 8.5 0 1 1 1 7"/></symbol>
+<symbol id="book" viewBox="0 0 24 24"><path d="M12 6C9 4 5 4 2 4v15c3 0 7 0 10 2 3-2 7-2 10-2V4c-3 0-7 0-10 2v15"/></symbol>
+<symbol id="chain" viewBox="0 0 24 24"><path d="m9 15 6-6m-3-3 2-2a4.3 4.3 0 1 1 6 6l-3 3M7 11l-3 3a4.3 4.3 0 1 0 6 6l2-2"/></symbol>
+</defs>
+</svg>
+<header>
+  <div class="brand"><svg width="43" height="34" viewBox="0 0 43 34" aria-hidden="true"><g stroke-width="3.1" fill="none"><path d="M1 4Q22 28 42 2" stroke="#b04b21"/><path d="M1 11Q22 35 42 9M1 18Q22 42 42 16" stroke="#154946"/></g></svg>Curve Replay</div>
+  <nav aria-label="Views"><button id="storyNav" aria-current="page">Story</button><button id="expNav">Explorer</button></nav>
+  <button id="method" aria-label="Method"><svg class="icon"><use href="#book"/></svg>Method</button>
+</header>
+<main>
+  <p id="invalid" role="alert" hidden>That link needs two published dates in chronological order. Choose a new comparison below.</p>
+  <section id="story" aria-labelledby="headline">
+    <div class="intro">
+      <div>
+        <div class="eyebrow">U.S. Treasury yields <span> / </span> 10Y minus 2Y</div>
+        <h1 id="headline">Same steepening. <em>Different moves.</em></h1>
+        <p id="lead"></p>
+      </div>
+      <button class="primary" id="reveal">Reveal both days <svg class="icon"><use href="#arrow"/></svg></button>
+    </div>
+    <div class="pair" aria-live="polite">
+      <article id="jan">
+        <div class="heading"><span class="letter">A</span><h2>First trading day</h2><strong>+10 bp</strong></div>
+        <div class="legend"></div><svg class="chart" role="img"></svg>
+        <div class="outcome"><div><p></p><span></span></div><button data-pair="0">Explore A <svg class="icon"><use href="#arrow"/></svg></button></div>
+      </article>
+      <article id="aug">
+        <div class="heading"><span class="letter">B</span><h2>Second trading day</h2><strong>+10 bp</strong></div>
+        <div class="legend"></div><svg class="chart" role="img"></svg>
+        <div class="outcome"><div><p></p><span></span></div><button data-pair="1">Explore B <svg class="icon"><use href="#arrow"/></svg></button></div>
+      </article>
+    </div>
+    <div class="notes"><span>Yield (%) by maturity · Log scale for time to maturity</span><span>1 bp = 0.01 percentage point</span></div>
+    <aside><span class="eyebrow">One more move</span><p>What does a <b>42 bp</b> steepening look like?</p><button data-pair="2">Replay March 2023 <svg class="icon"><use href="#arrow"/></svg></button></aside>
+  </section>
+  <section id="explorer" aria-labelledby="expTitle" hidden>
+    <div class="expTop"><h1 id="expTitle">Explore the curve</h1>
+      <div><button id="reset"><svg class="icon"><use href="#again"/></svg>Reset</button><button id="share"><svg class="icon"><use href="#chain"/></svg>Copy link</button></div>
+    </div>
+    <div id="notice" role="status"></div>
+    <input hidden id="fallback" readonly aria-label="Comparison link">
+    <div class="controls">
+      <label>From<input id="from" type="date" required></label>
+      <label>To<input id="to" type="date" required></label>
+      <label class="lock"><input id="lock" type="checkbox" checked>Lock start</label>
+      <div class="transport">
+        <button id="prev" aria-label="Previous observation"><svg class="icon" viewBox="0 0 24 24"><path d="M6 5v14m12-14-9 7 9 7z"/></svg></button>
+        <button class="primary" id="play">Play</button>
+        <button id="next" aria-label="Next observation"><svg class="icon" viewBox="0 0 24 24"><path d="M18 5v14M6 5l9 7-9 7z"/></svg></button>
+        <select id="speed" aria-label="Replay speed"><option value="1000">1×</option><option value="500">2×</option><option value="250">4×</option></select>
+      </div>
+    </div>
+    <p id="error" role="alert" hidden></p>
+    <div class="detail">
+      <div class="plot">
+        <div class="heading"><h2 id="move"></h2><strong id="delta"></strong></div>
+        <div id="legend" class="legend"></div>
+        <svg id="curve" class="chart" role="img"></svg>
+        <p class="caption">Yield (%) by maturity · Log maturity scale</p>
+        <p id="reading" aria-live="polite"></p>
+      </div>
+      <details id="tableBox" open>
+        <summary>Observed yields &amp; changes</summary>
+        <table><thead><tr><th scope="col">Term</th><th scope="col">From</th><th scope="col">To</th><th scope="col">Δ bp</th></tr></thead><tbody></tbody></table>
+      </details>
+    </div>
+    <div class="timeline">
+      <div><h2>10Y − 2Y spread</h2><span id="current"></span></div>
+      <svg id="history" role="img"></svg>
+      <input type="range" id="scrub" min="0" aria-label="Observation date">
+      <div class="caption"><span>Jan 2023</span><span>Jan 2024</span><span>Jan 2025</span><span>Dec 2025</span></div>
+    </div>
+    <div class="examples"><span class="eyebrow">Examples</span><button data-pair="0">A · Jan 2024</button><button data-pair="1">B · Aug 2023</button><button data-pair="2">Mar 2023 · +42 bp</button></div>
+  </section>
+</main>
+<footer><span>Source · <a href="https://home.treasury.gov/resource-center/data-chart-center/interest-rates/TextView?type=daily_treasury_yield_curve&amp;field_tdr_date_value=2024" target="_blank" rel="noopener noreferrer">U.S. Treasury</a> daily par yields</span><span>Historical · Jan 3, 2023 – Dec 31, 2025</span><span>By Christopher Chen</span></footer>
+<dialog aria-labelledby="about"><div class="expTop"><h2 id="about">Reading the curves</h2><button id="close">Close</button></div>
+  <h3>What changed?</h3>
+  <p>Subtract the 2-year yield from the 10-year yield. A negative spread means this part of the curve is inverted. An increase is steepening, even if the spread stays negative. A decrease is flattening.</p>
+  <p>Subtract the earlier spread from the later one. A move from −28 to −18 bp gives −18 − (−28) = +10 bp. One basis point is 0.01 percentage point. Opposite directions means one yield rose and the other fell.</p>
+  <h3>How to replay</h3>
+  <p>Pick published dates or use the slider and arrow keys. Lock the start to keep a fixed comparison. Unlock it to compare each observation with the preceding one. Play advances one observation per second at 1×. Reset returns to example A.</p>
+  <h3>Source &amp; scope</h3>
+  <p>U.S. Treasury daily par yield curves · <a id="y23" target="_blank" rel="noopener noreferrer">2023</a>, <a id="y24" target="_blank" rel="noopener noreferrer">2024</a>, <a id="y25" target="_blank" rel="noopener noreferrer">2025</a>. Retrieved Dec 28, 2026. Historical through Dec 31, 2025. These public U.S. government data cover 749 observations.</p>
+  <p>Ten published maturities, stored in whole basis points. Lines join observed values on a logarithmic maturity axis. The history uses equal steps per observation. Missing values leave gaps. Dates select observations, never estimates. Spreads and changes are calculated. The charts do not establish causes or predict recessions.</p>
+</dialog>
+<script type="module">{{SCRIPT}}</script>
+</body>
+</html>

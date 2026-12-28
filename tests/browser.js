@@ -1,0 +1,200 @@
+import {chromium} from 'playwright-core';
+import {createServer} from 'node:http';
+import {readFileSync} from 'node:fs';
+import {pathToFileURL} from 'node:url';
+import {resolve} from 'node:path';
+import {once} from 'node:events';
+import assert from 'node:assert/strict';
+import axe from 'axe-core';
+
+const capture = process.argv.includes('--capture');
+const file = resolve('dist/index.html');
+const app = readFileSync(file);
+const errors = [], requests = [];
+const server = createServer((req,res) => {
+  if (req.url !== '/curve-replay/') { res.writeHead(404); res.end(); return; }
+  res.writeHead(200, {'Content-Type':'text/html; charset=utf-8'});
+  res.end(app);
+});
+server.listen(0,'127.0.0.1');
+await once(server,'listening');
+const origin = 'http://127.0.0.1:' + server.address().port;
+const url = origin + '/curve-replay/';
+const disk = pathToFileURL(file).href;
+const dims = [[1440,900,'desktop'],[390,844,'mobile'],[1200,630,'share'],[768,1024],[320,844],[720,450]];
+let browser;
+async function pageFor(timezoneId, width=1440, height=900) {
+  const context = await browser.newContext({timezoneId,viewport:{width,height},reducedMotion:'reduce'});
+  const page = await context.newPage();
+  page.setDefaultTimeout(5000);
+  page.on('pageerror', e => errors.push(e.message));
+  page.on('console', msg => { if (['error','warning'].includes(msg.type())) errors.push(msg.text().slice(0,150)); });
+  page.on('requestfailed', req => errors.push(req.failure().errorText));
+  page.on('response', res => { if (!res.ok()) errors.push(String(res.status())); });
+  await context.route('**/*', route => {
+    const address = route.request().url().split('#')[0];
+    if (address !== url && address !== disk) {
+      errors.push('Unexpected request: ' + new URL(address).origin);
+      return route.abort();
+    }
+    requests.push(address === url ? 'loopback' : 'disk');
+    return route.continue();
+  });
+  return page;
+}
+async function layout(page, name) {
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  const issues = await page.evaluate(() => {
+    const bad = [];
+    if (document.documentElement.scrollWidth > innerWidth) bad.push('page overflow');
+    for (const el of document.querySelectorAll('button,input,select,svg.chart,svg#history,svg text,th,td')) {
+      const r = el.getBoundingClientRect();
+      if (!r.width || !r.height) continue;
+      if (r.x < -1 || r.right > innerWidth + 1) bad.push(el.id || el.textContent);
+      if (el.matches('svg.chart, svg#history') && !el.querySelector('path[d^="M"]')) bad.push('empty plot');
+    }
+    return bad;
+  });
+  assert.deepEqual(issues, [],name + ' at ' + page.viewportSize().width + 'px: ' + issues);
+}
+async function access(page, name) {
+  await page.evaluate(axe.source);
+  const result = await page.evaluate(async () => (await window.axe.run(document, {
+    runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa']}
+  })).violations.map(v => [v.id,v.nodes.map(n => n.target)]));
+  assert.deepEqual(result,[],name + ' accessibility: ' + JSON.stringify(result));
+  console.log(name, 'axe WCAG A/AA violations: 0');
+}
+try {
+  browser = await chromium.launch(process.env.CHROME_PATH ?
+    {executablePath: process.env.CHROME_PATH} : {channel:'chrome'});
+  console.log('Chrome',browser.version(), 'axe',axe.version);
+  const p = await pageFor('America/New_York');
+  const click = selector => p.locator(selector).click();
+  const value = id => p.locator('#'+id).inputValue();
+  const txt = selector => p.locator(selector).innerText();
+  const date = async (id,v) => { await p.fill('#'+id,v); await p.press('#'+id,'Tab'); };
+  await p.goto(url);
+  assert.doesNotMatch(await txt('#story'),/Jan 11|Aug 2,/);
+  assert.equal(await p.locator('article strong').count(),2);
+  await access(p,'Concealed');
+  await p.focus('#reveal');
+  await p.keyboard.press('Enter');
+  assert.match(await txt('#story'),/Jan 11, 2024/);
+  assert.match(await txt('#story'),/Aug 3, 2023/);
+  assert.deepEqual(await p.locator('article .annotation').allTextContents(),['−12 bp','−2 bp','+2 bp','+12 bp']);
+  await click('#reveal');
+  assert.equal(await p.locator('article .prior').count(),0);
+  await click('#reveal');
+  await p.mouse.move(0,0);
+  for (const [width,height,name] of dims) {
+    await p.setViewportSize({width,height});
+    await layout(p, 'Reveal');
+    if (width === 390) await access(p,'Mobile reveal');
+    if (name && capture) {
+      await p.screenshot({path:'docs/'+name+'.png'});
+      console.log('Captured',name,width,height);
+    }
+  }
+  await click('#method');
+  await access(p,'Method dialog');
+  assert.equal(await p.locator('dialog a').count(),3);
+  await p.keyboard.press('Escape');
+  assert.equal(await p.evaluate(() => document.activeElement.id),'method');
+  await click('#method');
+  await click('#close');
+  await click('#aug button');
+  assert.equal(await value('to'),'2023-08-03');
+  await click('#storyNav');
+  await click('#jan button');
+  assert.equal(await value('from'),'2024-01-11');
+  await click('#next');
+  assert.equal(await value('to'),'2024-01-16');
+  await click('#prev');
+  assert.equal(await value('to'),'2024-01-12');
+  await p.press('#scrub','ArrowRight');
+  assert.equal(await value('to'),'2024-01-16');
+  assert.equal(await value('from'),'2024-01-11');
+  await click('#lock');
+  assert.equal(await value('from'),'2024-01-12');
+  await p.press('#scrub','Home');
+  assert.equal(await value('to'),'2023-01-03');
+  assert.equal(await txt('#delta'),'0 bp');
+  await p.press('#scrub','End');
+  assert.equal(await value('to'),'2025-12-31');
+  assert(await p.isDisabled('#next'));
+  await click('#reset');
+  await date('to','2024-07-04');
+  assert.match(await txt('#error'),/No observation/);
+  assert.equal(await value('to'),'2024-01-12');
+  await date('to','2024-01-13');
+  assert.equal(await value('to'),'2024-01-12');
+  await date('from','2024-01-16');
+  assert.match(await txt('#error'),/before/);
+  await date('to','2025-12-31');
+  await date('from','2023-01-03');
+  assert.equal(await txt('#delta'),'+132 bp');
+  assert.match(await txt('#move'),/Opposite directions/);
+  await click('#storyNav');
+  await click('aside button');
+  assert.equal(await txt('#delta'),'+42 bp');
+  assert.equal(await txt('tbody tr:nth-child(4) td:last-child'),'−57');
+  await p.selectOption('#speed','500');
+  await click('#play');
+  await p.selectOption('#speed','250');
+  await p.waitForFunction(() => document.querySelector('#to').value !== '2023-03-13');
+  await click('#play');
+  const paused = await value('to');
+  await p.waitForTimeout(350);
+  assert.equal(await value('to'),paused);
+  assert.equal(await value('from'),'2023-03-10');
+  await click('.examples [data-pair="1"]');
+  await click('.examples [data-pair="0"]');
+  await click('.examples [data-pair="2"]');
+  await p.context().grantPermissions(['clipboard-write','clipboard-read'],{origin});
+  await click('#share');
+  assert.equal(await p.evaluate(() => navigator.clipboard.readText()),url+'#compare=2023-03-10,2023-03-13');
+  await p.reload();
+  assert.equal(await txt('#delta'),'+42 bp');
+  await click('#reset');
+  for (const [width,height] of dims) {
+    await p.setViewportSize({width,height});
+    await layout(p,'Explorer');
+    if (width === 1440) await access(p,'Explorer');
+  }
+  await click('summary');
+  await click('summary');
+  await click('#storyNav');
+  await click('#expNav');
+  assert.equal(await txt('#delta'),'+10 bp');
+  await p.evaluate(() => { document.documentElement.style.zoom='200%'; });
+  await p.setViewportSize({width:1440,height:900});
+  await layout(p,'200% zoom');
+  await p.evaluate(() => { document.documentElement.style.zoom=''; });
+  for (const bad of ['#compare=2024-01-12,2024-01-11','#compare=2024-01-13,2024-01-16','#wrong']) {
+    await p.goto(url+bad);
+    await p.waitForSelector('#invalid:visible');
+    assert.equal(await value('from'),'2024-01-11');
+  }
+  console.log('Layouts, controls, trading dates, inversion crossing, share links and invalid input passed');
+  await p.context().close();
+  for (const zone of ['Pacific/Honolulu','Pacific/Kiritimati']) {
+    const q = await pageFor(zone,390,844);
+    await q.context().setOffline(true);
+    await q.goto(disk);
+    await q.click('#reveal');
+    await q.click('#jan button');
+    assert.equal(await q.locator('#legend span').first().textContent(),'Jan 11, 2024');
+    assert.equal(await q.locator('#current').innerText(),'Jan 12, 2024 · −18 bp');
+    await q.press('#scrub','ArrowRight');
+    assert.equal(await q.inputValue('#to'),'2024-01-16');
+    await layout(q,'Offline phone');
+    await q.context().close();
+    console.log('Cold offline file and date labels passed in',zone);
+  }
+  assert.deepEqual(errors,[]);
+  console.log('Only local document requests:',requests,'No warnings, console errors or request failures.');
+} finally {
+  await browser?.close();
+  server.close();
+}

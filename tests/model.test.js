@@ -35,3 +35,8 @@ test('rolling, fixed and bounded scrubbing', () => {
   assert.deepEqual(advance(1,0,true,3), [1,1]);
   assert.deepEqual(advance(0,-1,false,3), [0,0]);
 });
+
+import {segments} from '../src/charts.js';
+test('missing yields break paths instead of interpolating', () => {
+  assert.equal(segments([1,null,3,4], i => i, v => v), 'M0.00 1.00M2.00 3.00L3.00 4.00');
+});
