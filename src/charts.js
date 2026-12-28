@@ -39,9 +39,11 @@ export function drawCurve(svg, a, b) {
   const narrow = w < 475;
   const left = narrow ? 39 : 49, right = w - 15, bottom = height - 30;
   const x = i => left + (right-left) * Math.log(years[i]/years[0]) / Math.log(120);
-  const step = Math.ceil((Math.max(...all)-Math.min(...all)) / 4 / 25) * 25 || 25;
-  const max = Math.ceil(Math.max(...all)/step)*step;
-  const min = Math.floor(Math.min(...all)/step)*step;
+  // Fixed explorer bounds keep the same yield at the same height during playback.
+  const replay = svg.id === 'curve';
+  const step = replay ? 50 : Math.ceil((Math.max(...all)-Math.min(...all)) / 4 / 25) * 25 || 25;
+  const max = replay ? 600 : Math.ceil(Math.max(...all)/step)*step;
+  const min = replay ? 300 : Math.floor(Math.min(...all)/step)*step;
   const y = v => 14 + (max-v) * (bottom-14-(narrow ? 40 : 52)) / Math.max(step,max-min);
   for (let v = max; v >= min; v -= step) {
     line(left,y(v),right,y(v),'grid');
@@ -75,10 +77,11 @@ export function drawCurve(svg, a, b) {
 
 function drawHistory(svg, base, cursor) {
   const values = records.map(spread);
+  const available = values.filter(v => v != null);
   const h = 105;
   const {width:w,line,dot,text} = plotArea(svg,h,
     '10Y minus 2Y, in basis points across 749 observations. ' + label(dates[cursor]) + ', ' +
-    points(values[cursor]) + '. Range ' + points(Math.min(...values)) + ' to ' + points(Math.max(...values)) + '.');
+    points(values[cursor]) + '. Range ' + points(Math.min(...available)) + ' to ' + points(Math.max(...available)) + '.');
   const x = i => 8 + i * (w-16)/(values.length-1);
   const y = v => 9 + (80-v) * (h-18)/200;
   for (const v of [50,0,-100]) {

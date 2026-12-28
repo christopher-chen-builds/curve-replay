@@ -86,7 +86,7 @@ try {
   await click('#reveal');
   assert.equal(await p.locator('article .prior').count(),0);
   await click('#reveal');
-  await p.mouse.move(0,0);
+  await p.mouse.click(2,2);
   for (const [width,height,name] of dims) {
     await p.setViewportSize({width,height});
     await layout(p, 'Reveal');
@@ -135,6 +135,16 @@ try {
   await date('from','2023-01-03');
   assert.equal(await txt('#delta'),'+132 bp');
   assert.match(await txt('#move'),/Opposite directions/);
+  await date('from','2024-09-03');
+  await date('to','2024-09-04');
+  assert.match(await txt('#reading'),/−4 bp → \+1 bp/);
+  assert.equal(await txt('#delta'),'+5 bp');
+  await date('to','2025-12-30');
+  await p.selectOption('#speed','250');
+  await click('#play');
+  await p.waitForFunction(() => document.querySelector('#play').disabled);
+  assert.equal(await value('to'),'2025-12-31');
+  assert.equal(await txt('#play'),'Play');
   await click('#storyNav');
   await click('aside button');
   assert.equal(await txt('#delta'),'+42 bp');
@@ -171,6 +181,14 @@ try {
   await p.setViewportSize({width:1440,height:900});
   await layout(p,'200% zoom');
   await p.evaluate(() => { document.documentElement.style.zoom=''; });
+  await p.setViewportSize({width:390,height:844});
+  await click('#storyNav');
+  assert(await p.isHidden('#jan button'));
+  await layout(p,'Phone concealed');
+  await click('#reveal');
+  await click('#jan button');
+  await p.locator('#scrub').click({position:{x:280,y:12}});
+  assert((await value('to')) > '2025-01-01');
   for (const bad of ['#compare=2024-01-12,2024-01-11','#compare=2024-01-13,2024-01-16','#wrong']) {
     await p.goto(url+bad);
     await p.waitForSelector('#invalid:visible');
@@ -189,6 +207,9 @@ try {
     await q.press('#scrub','ArrowRight');
     assert.equal(await q.inputValue('#to'),'2024-01-16');
     await layout(q,'Offline phone');
+    await q.evaluate(() => Object.defineProperty(navigator, 'clipboard', {value:undefined}));
+    await q.click('#share');
+    assert.equal(await q.inputValue('#fallback'),'#compare=2024-01-11,2024-01-16');
     await q.context().close();
     console.log('Cold offline file and date labels passed in',zone);
   }

@@ -31,7 +31,7 @@ function plotStory() {
 
 function paintStory() {
   $('lead').textContent = revealed
-    ? 'Both days left the curve less inverted. On one, yields fell. On the other, they rose.'
+    ? 'Both days narrowed the gap by 10 bp. The 10-year still yielded less than the 2-year.'
     : 'Both spreads rose 10 basis points. Did the 2-year fall faster or the 10-year rise faster?';
   $('reveal').firstChild.textContent = revealed ? 'Start over ' : 'Reveal both days ';
   $('reveal').classList.toggle('primary', !revealed);

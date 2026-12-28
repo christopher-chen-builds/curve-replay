@@ -20,6 +20,10 @@ for (const yr of [2023, 2024, 2025]) {
 }
 assert.equal(expected.size, 749);
 assert.deepEqual(data, [...expected.keys()].sort().map(k => [k, ...expected.get(k)]));
+for (const row of data) {
+  assert(row.slice(1).every(n => n === null || n >= 300 && n <= 600), 'Explorer yield bounds');
+  assert(row[8] - row[4] >= -120 && row[8] - row[4] <= 80, 'Spread bounds');
+}
 for (let i = 1; i < data.length; i++) {
   const a = expected.get(data[i-1][0]), b = expected.get(data[i][0]);
   assert.equal(compare(data[i-1], data[i]).change, b[7] - a[7] - (b[3] - a[3]));
