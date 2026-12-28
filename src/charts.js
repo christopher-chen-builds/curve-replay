@@ -7,7 +7,7 @@ function svgNode(svg, tag, attrs, content) {
 }
 
 function plotArea(svg, height, description) {
-  const width = Math.round(svg.getBoundingClientRect().width);
+  const width = svg.clientWidth;
   svg.replaceChildren();
   svg.setAttribute('aria-label', description);
   svg.setAttribute('viewBox', '0 0 ' + width + ' ' + height);
@@ -33,7 +33,7 @@ export function drawCurve(svg, a, b) {
   const all = old.concat(now || []).filter(v => v != null);
   const description = (b ? label(a[0]) + ' to ' + label(b[0]) : 'Starting yields') + '. ' +
     terms.map((t,i) => t + ' ' + rate(old[i]) + (b ? ' to ' + rate(now[i]) : '')).join(', ');
-  const height = Math.round(svg.getBoundingClientRect().height);
+  const height = svg.clientHeight;
   const {width:w, line, dot, text} = plotArea(svg, height, description);
   if (!all.length) { text(w/2,height/2,'No yields available'); return; }
   const narrow = w < 475;
@@ -78,7 +78,7 @@ export function drawCurve(svg, a, b) {
 function drawHistory(svg, base, cursor) {
   const values = records.map(spread);
   const available = values.filter(v => v != null);
-  const h = 105;
+  const h = svg.clientHeight;
   const {width:w,line,dot,text} = plotArea(svg,h,
     '10Y minus 2Y, in basis points across 749 observations. ' + label(dates[cursor]) + ', ' +
     points(values[cursor]) + '. Range ' + points(Math.min(...available)) + ' to ' + points(Math.max(...available)) + '.');

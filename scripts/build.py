@@ -47,6 +47,27 @@ def read_year(path, year):
             yield [day.isoformat(), *[bp(row[key]) for key in GRID]]
 
 
+def check_rankings(rows):
+    # Assign each adjacent change to its ending month, including month boundaries.
+    moves = []
+    for a, b in zip(rows, rows[1:]):
+        require(None not in (a[4], b[4], a[8], b[8]), "Cannot rank incomplete spreads")
+        short, long = b[4] - a[4], b[8] - a[8]
+        moves.append((b[0], short, long, long - short))
+
+    def leaders(period, column, best):
+        subset = [row for row in moves if row[0].startswith(period)]
+        level = best(row[column] for row in subset)
+        return [row[0] for row in subset if row[column] == level]
+
+    for end, column, best in (("2024-01-12", 1, min), ("2023-08-03", 2, max)):
+        require(leaders(end[:7], column, best) == [end], f"Yield ranking changed for {end}")
+        require(leaders(end[:7], 3, max) == [end], f"Spread ranking changed for {end}")
+    require(len(moves) == 748 and leaders("", 3, max) == ["2023-03-13"],
+            "Full-period spread ranking changed")
+    print("Confirmed monthly yield and spread extremes and largest steepening over 748 intervals")
+
+
 def audit():
     checks = {name: digest for digest, name in
               (line.split() for line in (RAW / "SHA256SUMS").read_text().splitlines())}
@@ -70,6 +91,7 @@ def audit():
         actual = b[4] - a[4], b[8] - a[8], (b[8] - b[4]) - (a[8] - a[4])
         require(actual == (short, long, change), f"Unexpected changes for {end}")
         print(start, end, "2Y, 10Y, spread change in bp:", actual)
+    check_rankings(rows)
     return rows
 
 

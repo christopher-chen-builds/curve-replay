@@ -14,7 +14,7 @@ python3 scripts/build.py
 
 Open `dist/index.html` directly in a browser. The single file contains the data, styles and scripts. It also works under a static project subdirectory. There are no runtime packages, live requests, accounts or telemetry.
 
-**Try it.** Choose **Reveal both days** and **Explore A**. Press the right arrow on the date slider to step from Friday, January 12 to Tuesday, January 16, 2024. Unlock the start for adjacent observations. **Reset** restores example A. **Story** returns to the paired view. Copy link preserves the two dates, for example `#compare=2024-01-11,2024-01-12`. When opened from disk, it copies just that fragment to keep the local path private.
+**Try it.** Choose **Reveal both days** and **Explore A**. Press the right arrow on the date slider to step from Friday, January 12 to Tuesday, January 16, 2024. Unlock the start for adjacent observations. Home jumps to the first allowed date and End to the last. When typing dates, press Enter or leave the field to apply the change, or Escape to cancel. **Reset** restores example A. **Story** returns to the paired view. Copy link preserves the two dates, for example `#compare=2024-01-11,2024-01-12`. When opened from disk, it copies just that fragment to keep the local path private.
 
 ## Reproduce January 12
 
@@ -26,7 +26,11 @@ Find January 11 and 12 in [the 2024 CSV](data/raw/Treasury-2024.csv). Multiply p
 | Aug 2 → 3, 2023 | 488 → 490 | 408 → 420 | −80 → −70 | +10 bp |
 | Mar 10 → 13, 2023 | 460 → 403 | 370 → 355 | −90 → −48 | +42 bp |
 
-In January both yields fell. The two-year fell farther, so the spread rose even though the curve stayed inverted. In August both rose, with the ten-year gaining more. [Source ledger and data dictionary](data/README.md) · [Mobile view](docs/mobile.png) · [Share image](docs/share.png)
+The [January 2024 observations](data/raw/Treasury-2024.csv) show the two-year’s largest drop that month on January 12. In [August 2023](data/raw/Treasury-2023.csv), the ten-year posted its largest one-day gain of the month on August 3. Each move produced its month’s largest steepening. Both spreads stayed negative.
+
+March 10 to 13 was a Friday-to-Monday step. Its 42 bp steepening was the largest of the 748 intervals in the [three Treasury snapshots](data/README.md). The build compares consecutive observations, grouping changes by their ending month. These rankings describe the size of each move and leave its cause open.
+
+[Source ledger and data dictionary](data/README.md) · [Mobile view](docs/mobile.png) · [Share image](docs/share.png)
 
 ## Verify
 

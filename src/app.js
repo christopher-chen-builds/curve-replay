@@ -31,8 +31,8 @@ function plotStory() {
 
 function paintStory() {
   $('lead').textContent = revealed
-    ? 'Both days narrowed the gap by 10 bp. The 10-year still yielded less than the 2-year.'
-    : 'Both spreads rose 10 basis points. Did the 2-year fall faster or the 10-year rise faster?';
+    ? 'Each was its month’s biggest steepening. The 10-year still yielded less than the 2-year.'
+    : 'The spread rose 10 basis points twice. Did the 2-year fall faster or the 10-year rise faster?';
   $('reveal').firstChild.textContent = revealed ? 'Start over ' : 'Reveal both days ';
   $('reveal').classList.toggle('primary', !revealed);
   $('reveal').querySelector('use').setAttribute('href', revealed ? '#again' : '#arrow');
@@ -73,16 +73,25 @@ function render() {
   to.value = b[0];
   scrub.value = cursor;
   scrub.setAttribute('aria-valuetext', label(b[0]) + ', ' + points(m.after));
+  const active = document.activeElement;
   $('prev').disabled = cursor <= (lock.checked ? base : 0);
   $('next').disabled = cursor === last;
   if (cursor === last) stop();
   $('play').disabled = cursor === last;
-  $('move').textContent = m.move + ' · ' + m.direction;
+  // Keep keyboard navigation in the transport when an endpoint disables a button.
+  if (active?.disabled && active.closest('.transport')) {
+    const target = !$('prev').disabled ? $('prev') : !$('next').disabled ? $('next') : to;
+    target.focus({preventScroll:true});
+  }
+  $('move').textContent = base === cursor ? 'Same observation' : m.move + ' · ' + m.direction;
   $('delta').textContent = points(m.change);
   $('current').textContent = label(b[0]) + '  ·  ' + points(m.after);
   $('reading').textContent = 'Spread ' + points(m.before) + ' → ' + points(m.after) + '. ' +
     (m.after == null ? 'Missing yield.' : m.after === 0 ? 'The two yields are equal.' :
       'The 10-year ended ' + Math.abs(m.after) + ' bp ' + (m.after < 0 ? 'below the 2-year (inverted).' : 'above the 2-year.'));
+  if (base === pairs[2][0] && cursor === pairs[2][1]) {
+    $('reading').textContent += ' From Friday to Monday, the 2-year fell 57 bp and the 10-year fell 15 bp. This was the largest steepening in 748 consecutive comparisons.';
+  }
   legend($('legend'), a,b);
   const tbody = document.querySelector('tbody');
   tbody.replaceChildren();
@@ -100,7 +109,7 @@ function render() {
   drawHistory($('history'),base,cursor);
   setHash('#compare=' + a[0] + ',' + b[0]);
 }
-function view(pair, focus = false) {
+function view(pair, focus = false, fixed = true) {
   stop();
   clearFeedback();
   const comparing = Boolean(pair);
@@ -110,7 +119,7 @@ function view(pair, focus = false) {
   $('expNav').setAttribute('aria-current',comparing ? 'page' : 'false');
   if (comparing) {
     [base,cursor] = pair;
-    lock.checked = true;
+    lock.checked = fixed;
     render();
   } else {
     setHash('');
@@ -130,8 +139,10 @@ function route() {
   $('invalid').hidden = !invalid;
 }
 function moveTo(index) {
+  const beforeStart = lock.checked && index < base;
   [base,cursor] = advance(base,index,lock.checked,records.length);
   render();
+  if (beforeStart) $('notice').textContent = 'Start locked. Unlock it to explore earlier dates.';
 }
 function start() {
   if (cursor >= last) return;
@@ -140,7 +151,7 @@ function start() {
 }
 $('reveal').onclick = () => { revealed = !revealed; paintStory(); };
 $('storyNav').onclick = () => view(null,true);
-$('expNav').onclick = () => view([base,cursor],true);
+$('expNav').onclick = () => view([base,cursor],true,lock.checked);
 document.querySelectorAll('[data-pair]').forEach(btn => {
   btn.onclick = () => view(pairs[Number(btn.dataset.pair)],true);
 });
@@ -158,20 +169,31 @@ for (const field of [from,to]) {
   field.min = dates[0];
   field.max = dates[last];
   field.onfocus = stop;
-  field.onkeydown = event => { if (event.key === 'Enter') field.blur(); };
-  field.onchange = () => {
-    if (field.value && Number(field.value.slice(0,4)) < 1000 && field === document.activeElement) return;
-    commitDate();
+  // Native date inputs can emit change after each digit, including partial years.
+  let typing = false;
+  const saved = () => dates[field === from ? base : cursor];
+  field.onpointerdown = () => { typing = false; };
+  field.onkeydown = event => {
+    if (/^[0-9]$/.test(event.key) || ['Backspace','Delete'].includes(event.key)) typing = true;
+    if (event.key === 'Escape' && typing) {
+      typing = false;
+      field.value = saved();
+      clearFeedback();
+    } else if (event.key === 'Enter') {
+      event.preventDefault();
+      commitDate();
+    }
   };
-  field.onblur = () => {
-    if (field.value !== dates[field === from ? base : cursor]) commitDate();
-  };
+  field.onchange = () => { if (!typing) commitDate(); };
+  field.onblur = () => { if (typing || field.value !== saved()) commitDate(); };
   function commitDate() {
+    typing = false;
     stop();
     const index = dates.indexOf(field.value);
     const reversed = field === from ? index > cursor : lock.checked && index < base;
     if (index < 0 || reversed) {
-      field.value = dates[field === from ? base : cursor];
+      field.value = saved();
+      clearFeedback();
       $('error').textContent = index < 0 ? 'No observation on that date. Choose a published trading day from Jan 3, 2023 through Dec 31, 2025.' : 'Start must be on or before the end. Change the other date first.';
       $('error').hidden = false;
       return;
@@ -196,9 +218,10 @@ $('share').onclick = async () => {
 };
 window.addEventListener('hashchange',route);
 document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); });
-window.addEventListener('resize', () => {
+const resizeCharts = new ResizeObserver(() => {
   if (story.hidden) { drawCurve($('curve'),records[base],records[cursor]); drawHistory($('history'),base,cursor); }
   else plotStory();
 });
+for (const svg of document.querySelectorAll('.chart, #history')) resizeCharts.observe(svg);
 $('tableBox').open = !matchMedia('(max-width: 720px)').matches;
 route();

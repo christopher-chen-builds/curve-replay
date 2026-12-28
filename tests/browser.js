@@ -24,7 +24,7 @@ const disk = pathToFileURL(file).href;
 const dims = [[1440,900,'desktop'],[390,844,'mobile'],[1200,630,'share'],[768,1024],[320,844],[720,450]];
 let browser;
 async function pageFor(timezoneId, width=1440, height=900) {
-  const context = await browser.newContext({timezoneId,viewport:{width,height},reducedMotion:'reduce'});
+  const context = await browser.newContext({timezoneId,locale:'en-US',viewport:{width,height},reducedMotion:'reduce'});
   const page = await context.newPage();
   page.setDefaultTimeout(5000);
   page.on('pageerror', e => errors.push(e.message));
@@ -108,6 +108,28 @@ try {
   await click('#storyNav');
   await click('#jan button');
   assert.equal(await value('from'),'2024-01-11');
+  // Type individual digits so the browser emits partial date changes.
+  await p.focus('#to');
+  await p.keyboard.type('02292024');
+  assert(await p.isHidden('#error'));
+  assert(p.url().endsWith('2024-01-12'));
+  await p.keyboard.press('Enter');
+  assert.equal(await value('to'),'2024-02-29');
+  assert(p.url().endsWith('2024-02-29'));
+  assert.equal(await p.evaluate(() => document.activeElement.id),'to');
+  await p.keyboard.press('Backspace');
+  await p.keyboard.press('Escape');
+  assert.equal(await value('to'),'2024-02-29');
+  await click('#reset');
+  await p.press('#prev','Space');
+  assert.equal(await txt('#move'),'Same observation');
+  assert.equal(await p.evaluate(() => document.activeElement.id),'next');
+  await p.keyboard.press('Enter');
+  assert.equal(await value('to'),'2024-01-12');
+  await p.press('#scrub','Home');
+  assert.equal(await value('to'),'2024-01-11');
+  assert.match(await txt('#notice'),/Unlock/);
+  await p.press('#scrub','ArrowRight');
   await click('#next');
   assert.equal(await value('to'),'2024-01-16');
   await click('#prev');
@@ -117,13 +139,39 @@ try {
   assert.equal(await value('from'),'2024-01-11');
   await click('#lock');
   assert.equal(await value('from'),'2024-01-12');
+  await click('#storyNav');
+  await click('#expNav');
+  assert.equal(await p.isChecked('#lock'),false);
   await p.press('#scrub','Home');
   assert.equal(await value('to'),'2023-01-03');
   assert.equal(await txt('#delta'),'0 bp');
+  for (const [start,end,delta,classification] of [
+    ['2023-01-03','2023-01-04','−6 bp','Flattened · Both yields fell'],
+    ['2023-02-10','2023-02-13','−4 bp','Flattened · Opposite directions'],
+    ['2023-04-04','2023-04-05','0 bp','Unchanged · Both yields fell'],
+    ['2023-12-29','2024-01-02','−3 bp','Flattened · Both yields rose'],
+    ['2024-02-28','2024-02-29','−2 bp','Flattened · 2Y steady'],
+    ['2024-08-26','2024-08-27','+9 bp','Steepened · Opposite directions'],
+    ['2024-12-31','2025-01-02','−1 bp','Flattened · 2Y steady']
+  ]) {
+    await date('to',start);
+    await p.press('#scrub','ArrowRight');
+    assert.equal(await value('from'),start);
+    assert.equal(await value('to'),end);
+    assert.equal(await txt('#delta'),delta);
+    assert.equal(await txt('#move'),classification);
+    if (end === '2024-08-27') assert.match(await txt('#reading'),/two yields are equal/);
+  }
+  console.log('Typed leap day, focus, lock persistence, signed moves and both year transitions passed');
   await p.press('#scrub','End');
   assert.equal(await value('to'),'2025-12-31');
   assert(await p.isDisabled('#next'));
   await click('#reset');
+  for (const outside of ['2023-01-02','2026-01-02']) {
+    await date('to',outside);
+    assert.equal(await value('to'),'2024-01-12');
+    assert.match(await txt('#error'),/No observation/);
+  }
   await date('to','2024-07-04');
   assert.match(await txt('#error'),/No observation/);
   assert.equal(await value('to'),'2024-01-12');
@@ -149,6 +197,7 @@ try {
   await click('aside button');
   assert.equal(await txt('#delta'),'+42 bp');
   assert.equal(await txt('tbody tr:nth-child(4) td:last-child'),'−57');
+  assert.match(await txt('#reading'),/largest steepening in 748/);
   await p.selectOption('#speed','500');
   await click('#play');
   await p.selectOption('#speed','250');
@@ -180,6 +229,15 @@ try {
   await p.evaluate(() => { document.documentElement.style.zoom='200%'; });
   await p.setViewportSize({width:1440,height:900});
   await layout(p,'200% zoom');
+  for (const id of ['curve','history']) {
+    const size = await p.locator('#'+id).evaluate(svg => ({
+      width:svg.clientWidth, plot:svg.viewBox.baseVal.width,
+      text:svg.querySelector('text').getBoundingClientRect().height
+    }));
+    assert.equal(size.plot,size.width);
+    assert(size.text >= 20, id + ' text must scale with zoom');
+  }
+  console.log('200% zoom scales maturity labels and spread history ticks');
   await p.evaluate(() => { document.documentElement.style.zoom=''; });
   await p.setViewportSize({width:390,height:844});
   await click('#storyNav');
