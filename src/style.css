@@ -1,7 +1,7 @@
 :root {
-  --paper:#faf9f4; --ink:#172d30; --muted:#526365; --rule:#c9cec7;
-  --color:#006c62; --rust:#ad461e; --tint:#e3efea;
-  --serif:Georgia,'Times New Roman',serif;
+  --paper:#0d1b2e; --ink:#f0f5ff; --muted:#a9bfd6; --rule:#364e67;
+  --color:#5fd7fa; --rust:#ffb456; --tint:#13374b;
+  --display:"Helvetica Neue",Arial,sans-serif;
   color:var(--ink); background:var(--paper); font:16px/1.45 Arial,Helvetica,sans-serif;
   font-variant-numeric:tabular-nums;
 }
@@ -16,14 +16,14 @@ button,select,input[type=date],#fallback {
   border:1px solid var(--rule);background:transparent;border-radius:5px;font-size:15px;
   padding:9px 14px;min-height:42px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:9px
 }
-button:hover:not(:disabled),summary:hover {background:#e8ebe5}
+button:hover:not(:disabled),summary:hover {background:#253e5a}
 button:disabled {opacity:.42;cursor:default}
 button.primary {background:var(--ink);color:white;border-color:var(--ink)}
 button.primary:hover {background:var(--color);border-color:var(--color)}
-:focus-visible {outline:3px solid #2266b2;outline-offset:3px}
+:focus-visible {outline:3px solid #ffe38e;outline-offset:3px}
 h1:focus {outline:none}
 h1,h2,p {margin:0}
-h1,h2,.brand,aside p {font-family:var(--serif);font-weight:normal;line-height:1.14}
+h1,h2,.brand,aside p {font-family:var(--display);font-weight:normal;line-height:1.14}
 a {color:inherit;text-underline-offset:3px}
 header,nav,.brand,.intro,.heading,.legend,.outcome,.notes,aside,footer,.expTop,.expTop>div,.controls,.transport,.examples,.timeline>div {
   display:flex;align-items:center
@@ -44,11 +44,11 @@ nav button:hover:not(:disabled),#method:hover:not(:disabled),.outcome button:hov
 h1 {font-size:clamp(40px,4.1vw,61px);letter-spacing:-.051em}
 .intro h1 {margin:12px 0 13px}
 h1 em {font-weight:normal}
-.intro p {font-size:18px;color:#35494a;line-height:1.45}
+.intro p {font-size:18px;color:#d2deea;line-height:1.45}
 #reveal {flex-shrink:0;margin-bottom:2px;padding:13px 19px;gap:14px}
 .pair {display:grid;grid-template-columns:1fr 1fr;border-top:1.5px solid var(--ink);border-bottom:1px solid var(--rule);padding:26px 0 22px}
 article {min-width:0;padding-right:5.5%}
-#aug {--color:var(--rust);--tint:#f6e8dc;border-left:1px solid var(--rule);padding:0 0 0 5.5%}
+#aug {--color:var(--rust);--tint:#46341e;border-left:1px solid var(--rule);padding:0 0 0 5.5%}
 .heading {gap:12px}
 h2 {font-size:clamp(25px,2.1vw,32px);letter-spacing:-.035em}
 .heading h2 {margin-right:auto}
@@ -57,15 +57,15 @@ h2 {font-size:clamp(25px,2.1vw,32px);letter-spacing:-.035em}
 .legend {gap:22px;margin:17px 0 13px;color:var(--muted);font-size:14px}
 .legend span {display:flex;align-items:center;gap:9px}
 .legend span::before {content:'';width:28px;border-top:3px solid var(--color)}
-.legend span.dashed::before {border-top:2px dashed #607172}
-.legend span.unknown::before {border-top:2px dotted #607172}
+.legend span.dashed::before {border-top:2px dashed #9fb1c4}
+.legend span.unknown::before {border-top:2px dotted #9fb1c4}
 .chart,#history {display:block;overflow:visible;width:100%;height:clamp(234px,30vh,308px)}
 svg text {font:13px Arial,sans-serif;fill:var(--muted)}
-.grid {stroke:#d9ddd6}
-.axis {stroke:#aeb7b0}
+.grid {stroke:#273d55}
+.axis {stroke:#5e7795}
 .series,.trend {stroke-width:3.2;stroke-linejoin:round;fill:none}
 .first,.later,.trend,.leader {stroke:var(--color)}
-.prior,.baseline {stroke:#687675;stroke-dasharray:6 5;stroke-width:2}
+.prior,.baseline {stroke:#9bafc5;stroke-dasharray:6 5;stroke-width:2}
 circle.prior {fill:var(--paper);stroke-dasharray:none;stroke-width:1.6}
 circle.first,circle.later {fill:var(--color);stroke:var(--paper);stroke-width:1.35}
 .key,.annotation {fill:var(--color);font-weight:bold}
@@ -77,7 +77,7 @@ circle.first,circle.later {fill:var(--color);stroke:var(--paper);stroke-width:1.
 .outcome button,aside button,.examples button {color:var(--color);flex-shrink:0}
 .notes,footer,.caption {color:var(--muted);font-size:13px}
 .notes {padding:14px 0 26px}
-aside {gap:22px;background:#edeee6;border-top:1px solid #cbd2c9;padding:15px 24px}
+aside {gap:22px;background:#152b43;border-top:1px solid #475d77;padding:15px 24px}
 aside p {font-size:22px;letter-spacing:-.4px}
 aside button {margin-left:auto}
 footer {margin-top:28px;padding:16px 0 24px;border-top:1px solid var(--ink);gap:8px}
@@ -113,7 +113,7 @@ tbody tr:is(:nth-child(4),:nth-child(8)) {background:var(--tint);font-weight:bol
 #scrub {width:100%;margin:0;accent-color:var(--color);display:block;height:29px}
 .examples {gap:22px;padding:12px 0;flex-wrap:wrap}
 #notice:not(:empty),#error,#invalid {padding:10px 0;color:var(--color);font-weight:bold}
-#error,#invalid {color:#9a3619}
+#error,#invalid {color:#ffbe81}
 #fallback {width:100%;margin:0 0 12px}
 dialog {background:var(--paper);width:min(540px,92%);max-height:88dvh;border:1px solid var(--ink);color:var(--ink);padding:26px}
 dialog::backdrop {background:#13282ba1}
@@ -232,4 +232,31 @@ h3 {font-size:17px;margin:22px 0 4px}
 }
 @media(prefers-reduced-motion:reduce) {
   * {scroll-behavior:auto}
+}
+
+/* The two data series keep their colors from the story through replay. */
+:root { color-scheme:dark }
+header { border-bottom:1px solid var(--rule) }
+.brand svg path:first-child { stroke:var(--rust) }
+.brand svg path:last-child { stroke:var(--color) }
+h1,h2,.brand { font-weight:650 }
+h1 { letter-spacing:-.055em }
+h1 em { font-style:normal; color:var(--muted); font-weight:400 }
+.letter { border-radius:3px; color:var(--paper) }
+.heading strong,#current,.legend,.outcome span,.timeline h2,table {
+  font-family:Menlo,Consolas,monospace; font-variant-numeric:tabular-nums;
+}
+.heading h2 { font-size:clamp(20px,1.8vw,27px) }
+button.primary,button.primary:hover { color:var(--paper); background:var(--color); border-color:var(--color) }
+button.primary:hover { background:#a2ebff }
+button.primary:focus-visible { outline-color:var(--rust) }
+.pair { border-top-color:var(--rule) }
+#aug .outcome button { color:var(--rust) }
+aside { border-left:3px solid var(--color) }
+.eyebrow { font-family:Menlo,Consolas,monospace }
+@media(max-width:760px) {
+ .legend { font-size:12px }
+ .brand { letter-spacing:-.9px }
+ .heading h2 { font-size:20px }
+ .outcome button { min-height:40px }
 }
