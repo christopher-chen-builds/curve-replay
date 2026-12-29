@@ -260,3 +260,13 @@ aside { border-left:3px solid var(--color) }
  .heading h2 { font-size:20px }
  .outcome button { min-height:40px }
 }
+
+#lockNote { order:5; flex-basis:100%; margin-top:-8px; font-size:14px; color:var(--muted) }
+.lock { cursor:pointer; min-height:40px }
+#scrub { height:38px; cursor:pointer }
+@media(max-width:760px) {
+  .controls #lockNote { grid-column:1 / -1; order:0; margin-top:-4px; line-height:1.35 }
+  #method { min-width:38px; min-height:42px }
+  input[type=date], .transport select { font-size:16px }
+  .transport button, .transport select { min-height:44px }
+}

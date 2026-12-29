@@ -72,6 +72,9 @@ function render() {
   from.value = a[0];
   to.value = b[0];
   scrub.value = cursor;
+  $('lockNote').textContent = lock.checked
+    ? 'Each step compares with ' + label(a[0]) + '.'
+    : 'Each step compares with the previous trading day.';
   scrub.setAttribute('aria-valuetext', label(b[0]) + ', ' + points(m.after));
   const active = document.activeElement;
   $('prev').disabled = cursor <= (lock.checked ? base : 0);

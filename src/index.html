@@ -59,7 +59,8 @@
     <div class="controls">
       <label>From<input id="from" type="date" required></label>
       <label>To<input id="to" type="date" required></label>
-      <label class="lock"><input id="lock" type="checkbox" checked>Lock start</label>
+      <label class="lock"><input id="lock" type="checkbox" checked aria-describedby="lockNote">Lock start</label>
+      <span id="lockNote"></span>
       <div class="transport">
         <button id="prev" aria-label="Previous observation"><svg class="icon" viewBox="0 0 24 24"><path d="M6 5v14m12-14-9 7 9 7z"/></svg></button>
         <button class="primary" id="play">Play</button>
