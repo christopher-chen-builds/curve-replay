@@ -39,12 +39,13 @@ export function drawCurve(svg, a, b) {
   const narrow = w < 475;
   const left = narrow ? 39 : 49, right = w - 15, bottom = height - 30;
   const x = i => left + (right-left) * Math.log(years[i]/years[0]) / Math.log(120);
-  // Fixed explorer bounds keep the same yield at the same height during playback.
-  const replay = svg.id === 'curve';
-  const step = replay ? 50 : Math.ceil((Math.max(...all)-Math.min(...all)) / 4 / 25) * 25 || 25;
-  const max = replay ? 600 : Math.ceil(Math.max(...all)/step)*step;
-  const min = replay ? 300 : Math.floor(Math.min(...all)/step)*step;
-  const y = v => 14 + (max-v) * (bottom-14-(narrow ? 40 : 52)) / Math.max(step,max-min);
+  // Both stories use the same yield range, even before the reveal. Replay
+  // includes lower yields, so its fixed range extends another 50 bp.
+  const min = svg.id === 'curve' ? 300 : 350;
+  const max = 600, step = 50;
+  // A landscape phone can have a wide but shallow plot.
+  const labelSpace = height < 180 ? 30 : narrow ? 40 : 52;
+  const y = v => 14 + (max-v) * (bottom-14-labelSpace) / (max-min);
   for (let v = max; v >= min; v -= step) {
     line(left,y(v),right,y(v),'grid');
     text(left-9,y(v)+4,(v/100).toFixed(2),'','end');
@@ -68,7 +69,7 @@ export function drawCurve(svg, a, b) {
     if (v == null) continue;
     const cx = x(i), cy = y(v);
     const top = Math.max(cy, old[i] == null ? cy : y(old[i]));
-    const ty = Math.min(bottom-12, top+(narrow ? 30 : 40));
+    const ty = Math.min(bottom-12, top+(narrow || height < 180 ? 30 : 40));
     line(cx, top+7, cx, ty-15,'leader');
     text(cx,ty,b ? points(diff(v,old[i])) : rate(v),'annotation');
     if (b) dot(cx,cy,5.2,'later');

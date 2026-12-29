@@ -21,10 +21,10 @@ await once(server,'listening');
 const origin = 'http://127.0.0.1:' + server.address().port;
 const url = origin + '/curve-replay/';
 const disk = pathToFileURL(file).href;
-const dims = [[1440,900,'desktop'],[390,844,'mobile'],[1200,630,'share'],[768,1024],[320,844],[720,450]];
+const dims = [[1440,900,'desktop'],[390,844,'mobile'],[1200,630,'share'],[768,1024],[320,844],[520,844],[720,450]];
 let browser;
-async function pageFor(timezoneId, width=1440, height=900) {
-  const context = await browser.newContext({timezoneId,locale:'en-US',viewport:{width,height},reducedMotion:'reduce'});
+async function pageFor(timezoneId, width=1440, height=900, mobile=false) {
+  const context = await browser.newContext({timezoneId,isMobile:mobile,hasTouch:mobile,locale:'en-US',viewport:{width,height},reducedMotion:'reduce'});
   const page = await context.newPage();
   page.setDefaultTimeout(5000);
   page.on('pageerror', e => errors.push(e.message));
@@ -52,6 +52,11 @@ async function layout(page, name) {
       if (!r.width || !r.height) continue;
       if (r.x < -1 || r.right > innerWidth + 1) bad.push(el.id || el.textContent);
       if (el.matches('svg.chart, svg#history') && !el.querySelector('path[d^="M"]')) bad.push('empty plot');
+    }
+    for (const plot of document.querySelectorAll('svg.chart')) {
+      if (!plot.clientWidth) continue;
+      const ticks = [...plot.querySelectorAll('text[text-anchor="end"]')].map(t => t.getBoundingClientRect());
+      if (ticks.some((r,i) => i && r.top < ticks[i-1].bottom)) bad.push('yield labels overlap');
     }
     return bad;
   });
@@ -182,6 +187,7 @@ try {
   await date('to','2025-12-31');
   await date('from','2023-01-03');
   assert.equal(await txt('#delta'),'+132 bp');
+  assert.match(await txt('#reading'),/total change spans 748 trading days/);
   assert.match(await txt('#move'),/Opposite directions/);
   await date('from','2024-09-03');
   await date('to','2024-09-04');
@@ -255,15 +261,50 @@ try {
   console.log('Layouts, controls, trading dates, inversion crossing, share links and invalid input passed');
   await p.context().close();
   for (const zone of ['Pacific/Honolulu','Pacific/Kiritimati']) {
-    const q = await pageFor(zone,390,844);
+    const q = await pageFor(zone,390,844,true);
     await q.context().setOffline(true);
     await q.goto(disk);
-    await q.click('#reveal');
-    await q.click('#jan button');
+    await q.tap('#reveal');
+    const ticks = id => q.locator('#'+id+' .chart text[text-anchor="end"]').allTextContents();
+    assert.deepEqual(await ticks('jan'), ['6.00','5.50','5.00','4.50','4.00','3.50']);
+    assert.deepEqual(await ticks('jan'), await ticks('aug'));
+    assert.match(await q.innerText('aside'),/largest daily steepening/);
+    await q.tap('#jan button');
     assert.equal(await q.locator('#legend span').first().textContent(),'Jan 11, 2024');
     assert.equal(await q.locator('#current').innerText(),'Jan 12, 2024 · −18 bp');
-    await q.press('#scrub','ArrowRight');
+    // Calendar arrows may pass through unpublished dates without changing the chart.
+    await q.focus('#to');
+    await q.keyboard.press('ArrowRight');
+    for (const day of ['13','14','15','16']) {
+      await q.keyboard.press('ArrowUp');
+      assert.equal(await q.inputValue('#to'),'2024-01-'+day);
+      assert(await q.isHidden('#error'));
+      assert(q.url().endsWith('2024-01-12'));
+    }
+    await q.keyboard.press('Enter');
+    assert.equal(await q.innerText('#delta'),'+13 bp');
+    assert.match(await q.innerText('#reading'),/total change spans 2 trading days/);
+    await q.fill('#to','2024-01-15');
+    assert.match(await q.innerText('#error'),/Jan 15, 2024.*Jan 12, 2024.*Jan 16, 2024/);
     assert.equal(await q.inputValue('#to'),'2024-01-16');
+    await q.tap('.examples [data-pair="1"]');
+    assert(q.url().endsWith('2023-08-02,2023-08-03'));
+    assert.equal(await q.innerText('#delta'),'+10 bp');
+    await q.tap('.examples [data-pair="2"]');
+    assert.equal(await q.innerText('#delta'),'+42 bp');
+    assert.doesNotMatch(await q.innerText('#reading'),/total change spans/);
+    await q.tap('#reset');
+    await q.tap('#next');
+    assert.equal(await q.inputValue('#to'),'2024-01-16');
+    const session = await q.context().newCDPSession(q);
+    await session.send('Emulation.setPageScaleFactor',{pageScaleFactor:2});
+    await q.waitForFunction(() => visualViewport.scale === 2);
+    const heights = await q.evaluate(() => ['curve','history'].map(id =>
+      document.querySelector('#'+id+' text').getBoundingClientRect().height * visualViewport.scale));
+    assert(heights.every(h => h >= 20), 'Magnified chart labels must stay readable');
+    await session.send('Emulation.setPageScaleFactor',{pageScaleFactor:1});
+    await session.detach();
+    console.log('Offline touch presets, shared axes, calendar draft, holiday rejection and 2× pinch passed');
     await layout(q,'Offline phone');
     await q.evaluate(() => Object.defineProperty(navigator, 'clipboard', {value:undefined}));
     await q.click('#share');

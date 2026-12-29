@@ -89,6 +89,9 @@ function render() {
   $('reading').textContent = 'Spread ' + points(m.before) + ' → ' + points(m.after) + '. ' +
     (m.after == null ? 'Missing yield.' : m.after === 0 ? 'The two yields are equal.' :
       'The 10-year ended ' + Math.abs(m.after) + ' bp ' + (m.after < 0 ? 'below the 2-year (inverted).' : 'above the 2-year.'));
+  if (cursor - base > 1) {
+    $('reading').textContent += ' The total change spans ' + (cursor - base) + ' trading days.';
+  }
   if (base === pairs[2][0] && cursor === pairs[2][1]) {
     $('reading').textContent += ' From Friday to Monday, the 2-year fell 57 bp and the 10-year fell 15 bp. This was the largest steepening in 748 consecutive comparisons.';
   }
@@ -169,12 +172,13 @@ for (const field of [from,to]) {
   field.min = dates[0];
   field.max = dates[last];
   field.onfocus = stop;
-  // Native date inputs can emit change after each digit, including partial years.
+  // A native date field emits intermediate changes for digits and arrow keys.
+  // Wait for confirmation so a weekend does not trap the editor on Friday.
   let typing = false;
   const saved = () => dates[field === from ? base : cursor];
   field.onpointerdown = () => { typing = false; };
   field.onkeydown = event => {
-    if (/^[0-9]$/.test(event.key) || ['Backspace','Delete'].includes(event.key)) typing = true;
+    if (/^[0-9]$/.test(event.key) || ['Backspace','Delete','ArrowUp','ArrowDown'].includes(event.key)) typing = true;
     if (event.key === 'Escape' && typing) {
       typing = false;
       field.value = saved();
@@ -192,9 +196,17 @@ for (const field of [from,to]) {
     const index = dates.indexOf(field.value);
     const reversed = field === from ? index > cursor : lock.checked && index < base;
     if (index < 0 || reversed) {
+      const attempted = field.value;
       field.value = saved();
       clearFeedback();
-      $('error').textContent = index < 0 ? 'No observation on that date. Choose a published trading day from Jan 3, 2023 through Dec 31, 2025.' : 'Start must be on or before the end. Change the other date first.';
+      const later = dates.findIndex(day => day > attempted);
+      const withinRange = attempted > dates[0] && later > 0;
+      $('error').textContent = reversed && index >= 0
+        ? 'Start must be on or before the end. Change the other date first.'
+        : withinRange
+          ? 'No observation for ' + label(attempted) + '. Nearby dates are ' +
+            label(dates[later-1]) + ' and ' + label(dates[later]) + '.'
+          : 'No observation on that date. Choose a published trading day from Jan 3, 2023 through Dec 31, 2025.';
       $('error').hidden = false;
       return;
     }
