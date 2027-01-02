@@ -219,6 +219,22 @@ try {
   await p.context().grantPermissions(['clipboard-write','clipboard-read'],{origin});
   await click('#share');
   assert.equal(await p.evaluate(() => navigator.clipboard.readText()),url+'#compare=2023-03-10,2023-03-13');
+  // A delayed clipboard rejection must not place an earlier comparison in the current UI.
+  await p.evaluate(() => {
+    let calls = 0;
+    Object.defineProperty(navigator,'clipboard',{configurable:true,value:{
+      writeText(){ calls++; window.clipboardCalls=calls; return new Promise((resolve,reject)=>{ window.failCopy=reject; }); }
+    }});
+  });
+  await click('#share');
+  await p.evaluate(() => document.querySelector('#share').click());
+  assert.equal(await p.evaluate(() => window.clipboardCalls),1);
+  await click('#next');
+  await p.evaluate(() => window.failCopy(new Error('denied')));
+  await p.waitForFunction(() => !document.querySelector('#share').hasAttribute('aria-disabled'));
+  assert(await p.isHidden('#fallback'));
+  assert.equal(await p.evaluate(() => document.activeElement.id),'next');
+  await click('#prev');
   await p.reload();
   assert.equal(await txt('#delta'),'+42 bp');
   await click('#reset');

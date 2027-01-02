@@ -59,7 +59,9 @@ function stop() {
   timer = null;
   $('play').textContent = 'Play';
 }
+let feedbackRevision = 0;
 function clearFeedback() {
+  feedbackRevision++;
   $('error').hidden = $('invalid').hidden = $('fallback').hidden = true;
   $('notice').textContent = '';
 }
@@ -217,18 +219,28 @@ for (const field of [from,to]) {
     else moveTo(index);
   }
 }
-$('share').onclick = async () => {
+const share = $('share');
+share.onclick = async () => {
+  if (share.hasAttribute('aria-disabled')) return;
   stop();
   const local = location.protocol === 'file:';
   const url = local ? location.hash : location.href;
+  $('fallback').hidden = true;
+  const revision = feedbackRevision;
+  const focus = document.activeElement;
+  share.setAttribute('aria-disabled','true');
   try {
     await navigator.clipboard.writeText(url);
+    if (feedbackRevision !== revision) return;
     $('notice').textContent = local ? 'Comparison copied. Append it to the address of any copy of Curve Replay.' : 'Comparison link copied.';
   } catch {
+    if (feedbackRevision !== revision) return;
     $('fallback').value = url;
     $('fallback').hidden = false;
-    $('fallback').select();
+    if (document.activeElement === focus) $('fallback').select();
     $('notice').textContent = 'Copy this comparison link.';
+  } finally {
+    share.removeAttribute('aria-disabled');
   }
 };
 window.addEventListener('hashchange',route);
